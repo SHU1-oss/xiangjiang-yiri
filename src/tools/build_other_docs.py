@@ -235,8 +235,17 @@ def fill_form():
     t.cell(6, 1).text = BRIEF
     t.cell(7, 1).text = AI_PATH
     cell = t.cell(8, 1)
-    cell.text = cell.text.replace("（以上内容均手写）",
-                                  "（请打印后在此栏手写，全文见随包《合规承诺_手写内容.txt》）")
+    lines = cell.text.split("\n")
+    for i, ln in enumerate(lines):
+        if "（以上内容均手写）" in ln:
+            lines[i] = ln.replace(
+                "（以上内容均手写）",
+                "（请打印后在此栏手写，全文见随包《合规承诺_手写内容.txt》）",
+            )
+        if ln.strip().startswith("团队成员签字"):
+            # 个人参赛：无团队成员，改为说明文字并缩短行宽，避免日期换行
+            lines[i] = "团队成员签字：无（个人参赛）　　　　　2026年　　月　　日"
+    cell.text = "\n".join(lines)
     for row in t.rows:
         for c in row.cells:
             for par in c.paragraphs:
