@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>湘江一日 · 配乐与声音设计 | 何利书</title>
+<meta name="description" content="《湘江一日》是一部 3 分 31 秒的纯器乐配乐与声音设计作品，以 A 羽五声调式写就，全部声音由自研 Python 引擎确定性生成。">
+<meta property="og:title" content="湘江一日 · 配乐与声音设计">
+<meta property="og:description" content="六个段落，一条江的十二小时。纯器乐 · 程序化生成 · 可复现工程。">
+<meta property="og:image" content="https://shu1-oss.github.io/xiangjiang-yiri/assets/cover.jpg">
+<meta property="og:type" content="music.album">
+<meta property="og:url" content="https://shu1-oss.github.io/xiangjiang-yiri/">
+<meta name="theme-color" content="#EDE6D6">
+<link rel="canonical" href="https://shu1-oss.github.io/xiangjiang-yiri/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23EDE6D6'/%3E%3Ccircle cx='40' cy='24' r='9' fill='%23AA342A'/%3E%3Cpath d='M4 46 L22 30 L34 42 L46 32 L60 46 Z' fill='%232B5668'/%3E%3Crect y='46' width='64' height='18' fill='%231B1F1E' opacity='.55'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="nav" id="nav">
+  <a class="brand" href="#top">湘江一日</a>
+  <nav class="nav-links">
+    <a href="#listen">试听</a>
+    <a href="#about">简介</a>
+    <a href="#structure">结构</a>
+    <a href="#design">声音设计</a>
+    <a href="#engineering">工程</a>
+    <a href="#film">影像</a>
+    <a href="#downloads">下载</a>
+  </nav>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单">菜单</button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true">
+      <div class="sun"></div>
+      <div class="ridge r1"></div>
+      <div class="ridge r2"></div>
+      <div class="ridge r3"></div>
+      <div class="water"></div>
+    </div>
+    <div class="hero-inner">
+      <p class="eyebrow">“AI 想 AI 创”2026 年计算机 AI 设计大赛 · 赛道九</p>
+      <h1>湘江一日</h1>
+      <p class="subtitle">配乐与声音设计 · 一部湘江的十二小时</p>
+      <p class="meta">A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′31″ ｜ 48kHz / 24bit</p>
+      <div class="hero-actions">
+        <button class="btn primary" id="heroPlay">▶ 开始试听</button>
+        <a class="btn ghost" href="#structure">查看六个段落</a>
+      </div>
+    </div>
+    <div class="scroll-hint">向下滚动</div>
+  </section>
+
+  <section id="listen" class="section">
+    <div class="section-head">
+      <span class="index">01</span>
+      <h2>试听</h2>
+      <p>母带 320kbps 在线试听；完整 WAV、分轨与工程文件见页末下载。</p>
+    </div>
+    <div class="player-card">
+      <div class="player-top">
+        <button class="play-btn" id="playBtn" aria-label="播放/暂停">▶</button>
+        <div class="player-info">
+          <div class="track-title">湘江一日 · 母带</div>
+          <div class="track-sub" id="trackSub">晨雾 · 江面 · 稻浪 · 远山 · 归舟 · 灯影</div>
+        </div>
+        <div class="time"><span id="curTime">00:00</span> / <span id="durTime">03:31</span></div>
+      </div>
+      <canvas id="viz" class="viz" height="120"></canvas>
+      <input type="range" id="seek" class="seek" min="0" max="1000" value="0" aria-label="进度">
+      <div class="chapters" id="chapters"></div>
+      <audio id="audio" preload="metadata" src="audio/xiangjiang-yiri-320.mp3"></audio>
+    </div>
+  </section>
+
+  <section id="about" class="section">
+    <div class="section-head">
+      <span class="index">02</span>
+      <h2>作品简介</h2>
+    </div>
+    <div class="about-grid">
+      <figure class="cover">
+        <img src="assets/cover.jpg" alt="《湘江一日》封面" loading="lazy">
+        <figcaption>封面由 PIL 程序化绘制：宣纸、分形山脊、水纹与孤舟。</figcaption>
+      </figure>
+      <div class="about-text">
+        <p>《湘江一日》是一部 3 分 31 秒的纯器乐配乐与声音设计作品。作品以 A 羽五声调式写就，用竹笛、筝、弦乐群与民族打击乐勾勒湘江从晨雾到灯影的一天：江面水声、稻浪劳作、远山号角、归舟灯影，六个段落构成“静—舒—动—扬—落—散”的情绪曲线。</p>
+        <p>作品不叙述具体史实、不出现历史人物与地图，只以声音的地理完成意象化表达。全部音色、混音、母带、可视化与展演视频由作者自研的 Python 音频引擎确定性渲染，源代码、分轨、MIDI、MusicXML 与工程清单随包提交，可由同一随机种子完整复现。</p>
+        <ul class="facts">
+          <li><b>调式</b><span>A 羽五声（A–C–D–E–G）</span></li>
+          <li><b>编制</b><span>竹笛 / 筝 / 弦乐 / 低音 / 打击 / 环境声</span></li>
+          <li><b>时长</b><span>3 分 31 秒（211.0 s）</span></li>
+          <li><b>生成方式</b><span>自研 Python 引擎，无采样、无 AI 音频工具</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="structure" class="section">
+    <div class="section-head">
+      <span class="index">03</span>
+      <h2>六个段落</h2>
+      <p>点击任一段落，播放器会跳到对应时间。</p>
+    </div>
+    <div class="chapters-grid" id="chapterCards"></div>
+  </section>
+
+  <section id="design" class="section">
+    <div class="section-head">
+      <span class="index">04</span>
+      <h2>声音设计</h2>
+    </div>
+    <div class="design-grid">
+      <article><h3>竹笛</h3><p>10 次谐波加法合成，4.75Hz 延迟颤音，叠加 1.2–7.2kHz 气声与 2.2kHz 管体共振。</p></article>
+      <article><h3>筝</h3><p>16 次谐波独立衰减，拨片噪声瞬态；泛音奏法只保留 1/2/3 次谐波。</p></article>
+      <article><h3>弦乐</h3><p>三路 ±0.5% 失谐锯齿波，2.6kHz 低通，慢起音，负责“气层”。</p></article>
+      <article><h3>打击乐</h3><p>大鼓、板鼓、木鱼、锣、小镲、沙锤六类合成音色，承担时间感与段落标记。</p></article>
+      <article><h3>环境声</h3><p>粉红噪声低通 + 气泡滑音形成江面；山风为带通噪声与慢速幅度调制。</p></article>
+      <article><h3>空间</h3><p>3.4 秒合成 IR，左右去相关，五个早反射；混响发送量随段落动态变化。</p></article>
+    </div>
+    <figure class="wide">
+      <img src="assets/mood.jpg" alt="情绪曲线与段落结构" loading="lazy">
+      <figcaption>情绪曲线：红线为母带实测响度，蓝虚线为设计曲线。</figcaption>
+    </figure>
+  </section>
+
+  <section id="engineering" class="section">
+    <div class="section-head">
+      <span class="index">05</span>
+      <h2>工程与可视化</h2>
+      <p>同一份乐谱数据，驱动音频、总谱、图表与视频四条流水线。</p>
+    </div>
+    <div class="flow">
+      <div class="flow-node">score.py<br><span>1562 个音符事件</span></div>
+      <div class="flow-arrows">→</div>
+      <div class="flow-col">
+        <div class="flow-node">render.py<br><span>母带 + 7 组分轨</span></div>
+        <div class="flow-node">midi / musicxml<br><span>总谱 + MIDI</span></div>
+        <div class="flow-node">visuals / video<br><span>效果图 + 1080p</span></div>
+      </div>
+    </div>
+    <div class="gallery">
+      <figure><img src="assets/structure.jpg" alt="配器结构图" loading="lazy"><figcaption>配器结构：每格数字为该段音符数</figcaption></figure>
+      <figure><img src="assets/spectrum.jpg" alt="频谱瀑布图" loading="lazy"><figcaption>频谱瀑布：旋律线、低频脉冲与空气感</figcaption></figure>
+      <figure><img src="assets/score.jpg" alt="总谱节选" loading="lazy"><figcaption>主题总谱缩编（MuseScore 排版）</figcaption></figure>
+      <figure><img src="assets/frame.jpg" alt="展演视频关键帧" loading="lazy"><figcaption>展演视频关键帧：远山·号角</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="film" class="section">
+    <div class="section-head">
+      <span class="index">06</span>
+      <h2>展演影像</h2>
+      <p>1080p / 25fps 完整展演视频，画面由同一份乐谱数据驱动。</p>
+    </div>
+    <figure class="film">
+      <video controls preload="none" poster="assets/frame.jpg" playsinline>
+        <source src="media/xiangjiang-yiri-1080p.mp4" type="video/mp4">
+        您的浏览器不支持内嵌播放，<a href="media/xiangjiang-yiri-1080p.mp4">点此下载视频</a>。
+      </video>
+      <figcaption>《湘江一日》展演视频 · 3′31″ · 六个段落的画面随配器与响度变化</figcaption>
+    </figure>
+  </section>
+
+  <section id="downloads" class="section">
+    <div class="section-head">
+      <span class="index">07</span>
+      <h2>交付物与下载</h2>
+      <p>完整作品包含 WAV、分轨、MIDI、MusicXML、说明书与视频。</p>
+    </div>
+    <div class="download-grid">
+      <a class="dl" href="audio/xiangjiang-yiri-320.mp3" download><b>母带 MP3</b><span>320kbps · 8.4MB</span></a>
+      <a class="dl" href="media/xiangjiang-yiri-1080p.mp4" target="_blank" rel="noopener"><b>展演视频</b><span>1080p · 3′31″</span></a>
+      <a class="dl" href="docs/design.pdf" target="_blank" rel="noopener"><b>设计说明书</b><span>PDF · 12 页</span></a>
+      <a class="dl" href="docs/ai-tools.pdf" target="_blank" rel="noopener"><b>AI 工具使用说明</b><span>PDF · 3 页</span></a>
+      <a class="dl" href="docs/license.pdf" target="_blank" rel="noopener"><b>素材与授权说明</b><span>PDF · 3 页</span></a>
+      <a class="dl" href="docs/score.pdf" target="_blank" rel="noopener"><b>主题总谱</b><span>PDF · 2 页</span></a>
+      <a class="dl" href="https://github.com/SHU1-oss/xiangjiang-yiri" target="_blank" rel="noopener"><b>源代码仓库</b><span>GitHub</span></a>
+    </div>
+    <div class="notice">
+      <p><b>合规声明</b>　本作品未使用赛事附件 2 所列 5 款音乐 AI 工具，未使用任何清单外非自研 AI 生成工具；音频、图像与视频均由作者自研程序在本机生成。AI 仅辅助代码编写与文字校对，不参与作品素材生成。</p>
+      <p><b>素材声明</b>　无第三方采样、无版权音乐、无照片与插画；字体仅用于本机渲染，不随包分发。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <div class="footer-title">湘江一日</div>
+      <p>何利书 · 计算机学院 计科 2409 班<br>学号 2403020603 · 指导教师 胡舟</p>
+    </div>
+    <div class="footer-links">
+      <a href="#top">回到顶部</a>
+      <a href="https://github.com/SHU1-oss/xiangjiang-yiri" target="_blank" rel="noopener">GitHub</a>
+      <a href="docs/design.pdf" target="_blank" rel="noopener">设计说明书</a>
+    </div>
+  </div>
+  <p class="copyright">© 2026 何利书 · 本页与作品均由自研程序生成</p>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
