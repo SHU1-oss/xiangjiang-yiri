@@ -40,12 +40,13 @@
 ├─ index.html                展示页
 ├─ assets/                   样式、脚本、封面与图表
 ├─ audio/                    母带 MP3（在线试听）
-├─ media/                    展演视频 1080p
 ├─ docs/                     四份 PDF（说明书、AI 说明、授权说明、总谱）
 └─ src/
    ├─ audio_engine/          生成引擎（乐谱、合成、渲染、导出、可视化、视频）
    └─ tools/                 文档生成与 docx→pdf 转换脚本
 ```
+
+展演视频不在仓库里（体积大），统一放在 [Release v1.2](https://github.com/SHU1-oss/xiangjiang-yiri/releases/tag/v1.2)；作品包 `09_线上展示页/media/` 内另附 720p / 1080p 两个本地文件，供离线打开时播放。
 
 ## 三、技术路线
 
