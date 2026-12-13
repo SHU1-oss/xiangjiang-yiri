@@ -136,9 +136,9 @@ def make(path, w=1920, h=1080):
     d.text((tx, ty), "湘江一日", font=title_font, fill=INK + (255,))
     d.line([(tx + 6, ty + W * 0.118), (tx + W * 0.40, ty + W * 0.118)], fill=(60, 70, 66, 90), width=2)
     sub = ImageFont.truetype(FONT_KAI, int(W * 0.0255))
-    d.text((tx + 8, ty + W * 0.135), "配乐与声音设计 · 一部湘江的十二小时", font=sub, fill=(44, 54, 52, 235))
+    d.text((tx + 8, ty + W * 0.135), "歌曲 · 一部湘江的十二小时", font=sub, fill=(44, 54, 52, 235))
     desc = ImageFont.truetype(FONT_HEI, int(W * 0.0158))
-    d.text((tx + 10, ty + W * 0.183), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′35″",
+    d.text((tx + 10, ty + W * 0.183), "A 羽五声调式 ｜ 女声 · 竹笛 · 筝 · 弦乐 · 打击乐 ｜ 3′35″",
            font=desc, fill=(66, 78, 75, 225))
     d.text((tx + 10, ty + W * 0.212), "六个段落：晨雾 · 江面 · 稻浪 · 远山 · 归舟 · 灯影",
            font=desc, fill=(66, 78, 75, 215))

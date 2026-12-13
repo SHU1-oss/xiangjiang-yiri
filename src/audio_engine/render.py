@@ -14,6 +14,7 @@ import numpy as np
 
 import score
 import synth
+import vocal_score
 from synth import SR
 
 FFMPEG = os.environ.get(
@@ -29,12 +30,13 @@ PARTS = {
     "bass":    (0.72,  0.00, 0.06),
     "perc":    (0.60,  0.06, 0.24),
     "pad":     (0.46,  0.00, 0.50),
-    "fx":      (0.55,  0.00, 0.55),
+    "fx":      (0.26,  0.00, 0.40),
+    "vocal":   (1.60,  0.00, 0.34),
 }
 
 PART_CN = {
     "flute": "竹笛", "zheng": "筝", "strings": "弦乐", "bass": "低音",
-    "perc": "打击乐", "pad": "铺底", "fx": "环境声",
+    "perc": "打击乐", "pad": "铺底", "fx": "环境声", "vocal": "人声",
 }
 
 # 交付总长：乐曲在 211.11s 收束，另留约 4 秒混响尾音，便于自然结束
@@ -64,6 +66,36 @@ def sha256(path: str) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _vocal_chain(x: np.ndarray) -> np.ndarray:
+    """人声处理链：高通 → 齿音控制 → 存在感提升 → 轻压缩。"""
+    from scipy import signal as sg
+
+    x = sg.sosfilt(synth._sos("highpass", 110), x, axis=0)
+    # 去齿音（5.2—9 kHz 轻压）与低频气声
+    x = x - 0.25 * sg.sosfilt(synth._sos("band", [5200, 9000]), x, axis=0)
+    x = x - 0.30 * sg.sosfilt(synth._sos("lowpass", 95), x, axis=0)
+    # 存在感：2.1—3.9 kHz 抬一点，让字头更清楚
+    x = x + 0.20 * sg.sosfilt(synth._sos("band", [2100, 3900]), x, axis=0)
+    # 极高频略收，避免气声过"沙"
+    x = x - 0.15 * sg.sosfilt(synth._sos("highpass", 10500), x, axis=0)
+
+    # 轻压缩（2.5:1，阈值 -20 dB，起音 10 ms、释放 150 ms）
+    mono = np.abs(x).max(axis=1)
+    a_att = np.exp(-1.0 / (0.010 * SR))
+    a_rel = np.exp(-1.0 / (0.150 * SR))
+    ea = sg.lfilter([1 - a_att], [1, -a_att], mono)
+    er = sg.lfilter([1 - a_rel], [1, -a_rel], mono)
+    env = np.maximum(ea, er)
+    thr = 10 ** (-20 / 20)
+    ratio = 2.5
+    gain = np.ones_like(env)
+    m = env > thr
+    gain[m] = (thr + (env[m] - thr) / ratio) / env[m]
+    gain = np.minimum(gain, 1.0)
+    gain = sg.lfilter([0.05], [1, -0.95], gain)
+    return x * gain[:, None]
 
 
 def _note_audio(note: score.Note) -> np.ndarray:
@@ -131,20 +163,20 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
     bed = np.concatenate([bed, np.zeros(int(2.0 * SR))])[:len(dry["fx"])]
     t = np.arange(len(bed)) / SR
     fade = np.clip(t / 6.0, 0, 1) * np.clip((score.TOTAL + 2.5 - t) / 3.5, 0, 1)
-    dry["fx"][:, 0] += bed * fade * 0.85
-    dry["fx"][:, 1] += np.roll(bed, 240) * fade * 0.85
+    dry["fx"][:, 0] += bed * fade * 0.38
+    dry["fx"][:, 1] += np.roll(bed, 240) * fade * 0.38
 
     wind = synth.wind_bed(score.SECTIONS[0].dur + 2.0, seed=23)
     i0 = 0
     n = min(len(wind), len(dry["fx"]))
-    dry["fx"][i0:i0 + n, 0] += wind[:n] * 0.55
-    dry["fx"][i0:i0 + n, 1] += wind[:n] * 0.55
+    dry["fx"][i0:i0 + n, 0] += wind[:n] * 0.26
+    dry["fx"][i0:i0 + n, 1] += wind[:n] * 0.26
     s6 = score.SECTIONS[-1]
     wind2 = synth.wind_bed(s6.dur + 1.0, seed=24)
     i0 = int(s6.start * SR)
     n = min(len(wind2), len(dry["fx"]) - i0)
-    dry["fx"][i0:i0 + n, 0] += wind2[:n] * 0.45
-    dry["fx"][i0:i0 + n, 1] += wind2[:n] * 0.45
+    dry["fx"][i0:i0 + n, 0] += wind2[:n] * 0.20
+    dry["fx"][i0:i0 + n, 1] += wind2[:n] * 0.20
 
     # 段落动态自动化：在段落交界处 1.5 秒平滑过渡
     gains = {"s1": 0.94, "s2": 1.0, "s3": 1.12, "s4": 1.06, "s5": 0.94, "s6": 0.92}
@@ -159,6 +191,29 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
         auto[a0:i0] = np.linspace(auto[a0] if a0 else g, g, i0 - a0)
     for part in dry:
         dry[part] *= auto[:, None]
+
+    # 人声轨：渲染 → 处理 → 叠入总线；竹笛与筝按人声活动度让位
+    from scipy import signal as sg
+
+    vox = vocal_score.render()
+    n = len(dry["vocal"])
+    if len(vox) < n:
+        vox = np.pad(vox, ((0, n - len(vox)), (0, 0)))
+    vox = _vocal_chain(vox[:n])
+    dyn = np.ones(n)
+    for s in score.SECTIONS:
+        dyn[int(s.start * SR):min(n, int((s.start + s.dur) * SR))] = \
+            {"s2": 1.00, "s3": 1.00, "s4": 1.26, "s5": 0.82, "s6": 0.70}.get(s.key, 1.0)
+    a_dyn = np.exp(-1.0 / (0.5 * SR))
+    dyn = sg.lfilter([1 - a_dyn], [1, -a_dyn], dyn)
+    dry["vocal"] += vox * PARTS["vocal"][0] * dyn[:, None]
+    act = np.abs(vox).mean(axis=1)
+    a_sm = np.exp(-1.0 / (0.15 * SR))
+    act = sg.lfilter([1 - a_sm], [1, -a_sm], act)
+    ref = np.percentile(act[act > 1e-5], 90) if (act > 1e-5).any() else 1.0
+    act = np.clip(act / (2.2 * ref + 1e-9), 0.0, 1.0)
+    dry["flute"] *= (1.0 - 0.42 * act)[:, None]
+    dry["zheng"] *= (1.0 - 0.20 * act)[:, None]
 
     ir = synth.make_ir()
     wet: dict[str, np.ndarray] = {}

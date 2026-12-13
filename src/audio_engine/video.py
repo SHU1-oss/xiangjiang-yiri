@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 import cover_art as ca
 import score
+import vocal_score
 
 W, H = 1920, 1080
 FPS = 25
@@ -156,6 +157,29 @@ def active_parts(notes, n_frames):
     return flags
 
 
+def vocal_flags(n_frames):
+    """人声活动区间（用于右侧声部指示）。"""
+    arr = np.zeros(n_frames, bool)
+    for ev in vocal_score.events():
+        i0 = max(0, int(ev[0] * FPS))
+        i1 = min(n_frames, int((ev[0] + ev[1]) * FPS) + 1)
+        arr[i0:i1] = True
+    return arr
+
+
+def lyric_lines() -> list[tuple[float, float, str]]:
+    """按 8 字一句切分歌词，返回 (起始秒, 结束秒, 文本)。"""
+    out = []
+    for key in ("s2", "s3", "s4", "s5"):
+        rows = [r for r in vocal_score.SECTIONS[key][0] if r[0] != "啊"]
+        for i in range(0, len(rows), 8):
+            blk = rows[i:i + 8]
+            t0 = score.st(key, blk[0][3])
+            t1 = score.st(key, blk[-1][3]) + score.sd(key, blk[-1][4])
+            out.append((t0, t1, "".join(r[0] for r in blk)))
+    return out
+
+
 def text_img(text, font_path, size, color, pad=12):
     font = ImageFont.truetype(font_path, size)
     tmp = Image.new("RGBA", (10, 10))
@@ -191,7 +215,10 @@ def main():
     n_frames = int(dur * FPS)
     B, mono = bands(args.wav, int(total * FPS))
     live = active_parts(notes, int(total * FPS))
+    live["vocal"] = vocal_flags(int(total * FPS))
     bgs = {k: background(k) for k in PALETTES}
+    lyrics = [(a, b, text_img(s, FONT_KAI, 52, (250, 246, 235, 238)))
+              for a, b, s in lyric_lines()]
 
     proc = subprocess.Popen(
         [FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
@@ -289,14 +316,21 @@ def main():
             d.text((100, 200), f"{s.bpm} BPM  ·  {s.bars} 小节", font=f_sec2, fill=lc2 + (int(150 * fade),))
 
         # 右侧声部指示
-        labels = [("笛", "flute"), ("筝", "zheng"), ("弦", "strings"), ("低", "bass"), ("打", "perc")]
+        labels = [("笛", "flute"), ("筝", "zheng"), ("弦", "strings"), ("低", "bass"),
+                  ("打", "perc"), ("声", "vocal")]
         d.text((W - 132, 214), "声部", font=f_sec2, fill=(40, 50, 46, 150))
         for k, (cn, key) in enumerate(labels):
             on = live[key][min(i, len(live[key]) - 1)]
             a = 235 if on else 60
-            y = 258 + k * 52
+            y = 250 + k * 46
             d.ellipse([W - 120, y, W - 106, y + 14], fill=(CINNABAR if on else (120, 126, 120)) + (a,))
             d.text((W - 92, y - 10), cn, font=f_sec2, fill=(40, 50, 46, a))
+
+        # 歌词字幕（下方居中，淡入淡出）
+        for ls, le, timg in lyrics:
+            if ls - 0.35 <= t <= le + 0.55:
+                a = min(1.0, (t - (ls - 0.35)) / 0.35) * min(1.0, ((le + 0.55) - t) / 0.55)
+                paste_fade(frame, timg, ((W - timg.width) // 2, int(H * 0.655)), a)
 
         # 进度条
         d.rectangle([0, H - 6, W, H], fill=(20, 26, 24, 90))
@@ -309,10 +343,10 @@ def main():
         if t < 6.8:
             a = 1.0 if t < 5.4 else max(0.0, (6.8 - t) / 1.4)
             d.text((122, H * 0.30), "湘江一日", font=f_title, fill=(26, 31, 30, int(246 * a)))
-            d.text((130, H * 0.30 + 192), "配乐与声音设计 · 一部湘江的十二小时", font=f_sub,
+            d.text((130, H * 0.30 + 192), "歌曲 · 一部湘江的十二小时", font=f_sub,
                    fill=(44, 54, 51, int(232 * a)))
             d.text((134, H * 0.30 + 264),
-                   f"AI 计算机音乐创作 ｜ 纯器乐 ｜ {int(total) // 60}′{int(total) % 60:02d}″", font=f_desc,
+                   f"AI 计算机音乐创作 ｜ 女声与民乐 ｜ {int(total) // 60}′{int(total) % 60:02d}″", font=f_desc,
                    fill=(60, 72, 68, int(208 * a)))
             d.rectangle([134, H * 0.30 + 322, 134 + 220 * a, H * 0.30 + 328],
                         fill=CINNABAR + (int(230 * a),))
@@ -326,7 +360,7 @@ def main():
             d.text((150, H * 0.34), "湘江一日", font=f_end1, fill=(238, 232, 217, int(250 * a)))
             d.text((154, H * 0.34 + 130), "作曲 / 编曲 / 声音设计：何利书", font=f_end2,
                    fill=(220, 214, 200, int(230 * a)))
-            d.text((154, H * 0.34 + 186), "全部音色由自研 Python 合成引擎生成 · 无第三方采样 · 无 AI 音频工具",
+            d.text((154, H * 0.34 + 186), "全部音色（含人声）由自研 Python 合成引擎生成 · 无第三方采样 · 无 AI 音频工具",
                    font=f_end3, fill=(196, 192, 180, int(210 * a)))
             d.text((154, H * 0.34 + 226), "计算机学院 计科 2409 班 ｜ 2026", font=f_end3,
                    fill=(186, 182, 170, int(190 * a)))
