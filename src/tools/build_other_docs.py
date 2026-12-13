@@ -18,7 +18,7 @@ IMG = os.path.join(ROOT, "03_效果图")
 with open(os.path.join(ROOT, "02_工程文件", "工程清单.json"), encoding="utf-8") as f:
     INFO = json.load(f)
 
-BRIEF = ("《湘江一日》是 3 分 31 秒的纯器乐配乐与声音设计作品，以 A 羽五声调式写就，"
+BRIEF = ("《湘江一日》是 3 分 35 秒的纯器乐配乐与声音设计作品，以 A 羽五声调式写就，"
          "用竹笛、筝、弦乐与民族打击乐勾勒湘江从晨雾到灯影的一天。作品不叙述具体史实、"
          "不出现历史人物与地图，以水声、稻浪、远山、归舟等意象完成情绪叙事，六个段落构成"
          "“静—舒—动—扬—落—散”的曲线。全部音色、混音、母带、可视化与展演视频均由作者自研的"
@@ -83,7 +83,7 @@ def ai_doc():
         ["母带", "audio_engine.master", "湿分轨求和", "EQ、2:1 压缩、软限幅、峰值归一", "母带 WAV/MP3"],
         ["总谱", "musicxml_export + MuseScore", "同一份事件表", "生成 MusicXML 4.0，MuseScore 排版", "PDF / MSCZ / MIDI"],
         ["视觉", "visuals.py", "母带与事件表", "PIL/Matplotlib 绘制封面与图表", "7 张效果图"],
-        ["视频", "video.py + FFmpeg", "母带 + 事件表", "逐帧渲染 1080p，FFT 频谱带与声部灯", "3:31 MP4"],
+        ["视频", "video.py + FFmpeg", "母带 + 事件表", "逐帧渲染 1080p，FFT 频谱带与声部灯", "3:35 MP4"],
     ]
     D.table(doc, rows, widths=[2.2, 4.2, 2.8, 5.6, 3.0], size=8.5, caption="表 2　生成环节与技术路径")
 
@@ -92,12 +92,12 @@ def ai_doc():
     D.code_block(doc, """# 本机真实运行（2026-12-13）
 python render.py --out ..\\..
 音符总数 1562，总时长 211.11s
-{"duration_sec": 211.0, "peak_dbfs": -1.0, "rms_dbfs": -17.3, "stem_sum_diff": 0.0}
+{"duration_sec": 215.0, "peak_dbfs": -1.0, "rms_dbfs": -14.5, "stem_sum_diff": 0.0}
 
 ffmpeg -i 湘江一日_母带_48k24bit.wav -codec:a libmp3lame -b:a 320k 湘江一日_母带_320kbps.mp3
 Stream #0:0: Video: h264 1920x1080 25 fps
 Stream #0:1: Audio: aac 48000 Hz stereo 320 kb/s
-Duration: 00:03:31.08""")
+        Duration: 00:03:35.00""")
     D.pic(doc, os.path.join(IMG, "05_频谱瀑布图.png"), 15.6, "图 1　母带频谱（本机渲染结果，非 AI 生成）")
 
     D.h(doc, "五、导出物清单", 1)
@@ -120,8 +120,8 @@ Duration: 00:03:31.08""")
         ["运行时", "Python 3.12.10 / NumPy 2.5.5 / SciPy 1.18.1"],
         ["随机种子", "20261213（所有噪声、抖动、混响 IR）"],
         ["采样率 / 位深", "48 000 Hz / 24 bit"],
-        ["总时长", "211.0 s"],
-        ["峰值 / RMS", "−1.0 dBFS / −17.3 dBFS"],
+        ["总时长", "215.0 s"],
+        ["峰值 / RMS", "−1.0 dBFS / −14.5 dBFS"],
         ["分轨求和误差", "0.0"],
     ]
     D.table(doc, rows, widths=[4.6, 10.4], size=9, caption="表 4　复现环境与校验值")
@@ -286,7 +286,7 @@ def summary_md():
 | 指导教师 | 胡舟 |
 | 指导教师电话 | 18932469212 |
 | 团队人数 | 1（个人参赛） |
-| 作品时长 | 3 分 31 秒 |
+| 作品时长 | 3 分 35 秒 |
 | 文件格式 | WAV / MP3 / MP4 / PDF / MIDI / MusicXML |
 | AI 工具 | 自研 audio_engine；未使用附件 2 五款音乐 AI 及清单外非自研工具 |
 | 作品简介 | {BRIEF} |

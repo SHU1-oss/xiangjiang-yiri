@@ -184,7 +184,9 @@ def main():
     ap.add_argument("--crf", type=int, default=19)
     args = ap.parse_args()
     notes, sections = score.build()
-    total = score.TOTAL
+    # 以母带实际长度为准，保证末尾混响尾音也进入视频
+    with wave.open(args.wav, "rb") as w:
+        total = w.getnframes() / w.getframerate()
     dur = min(total, args.limit) if args.limit else total
     n_frames = int(dur * FPS)
     B, mono = bands(args.wav, int(total * FPS))
@@ -272,7 +274,7 @@ def main():
 
         # 顶部信息
         d.text((70, 48), "湘江一日  ·  Xiangjiang in a Day", font=f_mono, fill=(52, 62, 58, 150))
-        tc = f"{int(t // 60):02d}:{int(t % 60):02d} / 03:31"
+        tc = f"{int(t // 60):02d}:{int(t % 60):02d} / {int(total // 60):02d}:{int(total % 60):02d}"
         d.text((W - 70 - d.textlength(tc, font=f_time), 48), tc, font=f_time, fill=(52, 62, 58, 170))
 
         # 段落字幕（左下）
@@ -309,7 +311,8 @@ def main():
             d.text((122, H * 0.30), "湘江一日", font=f_title, fill=(26, 31, 30, int(246 * a)))
             d.text((130, H * 0.30 + 192), "配乐与声音设计 · 一部湘江的十二小时", font=f_sub,
                    fill=(44, 54, 51, int(232 * a)))
-            d.text((134, H * 0.30 + 264), "AI 计算机音乐创作 ｜ 纯器乐 ｜ 3′31″", font=f_desc,
+            d.text((134, H * 0.30 + 264),
+                   f"AI 计算机音乐创作 ｜ 纯器乐 ｜ {int(total) // 60}′{int(total) % 60:02d}″", font=f_desc,
                    fill=(60, 72, 68, int(208 * a)))
             d.rectangle([134, H * 0.30 + 322, 134 + 220 * a, H * 0.30 + 328],
                         fill=CINNABAR + (int(230 * a),))

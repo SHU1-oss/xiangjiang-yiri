@@ -138,7 +138,7 @@ def make_cover(path: str, w: int = 1920, h: int = 1080) -> None:
     d.text((tx + 10, ty + W * 0.135), "配乐与声音设计 · 一部湘江的十二小时", font=sub_font,
            fill=(52, 62, 60, 235))
     small = ImageFont.truetype(FONT_HEI, int(W * 0.0165))
-    d.text((tx + 12, ty + W * 0.185), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′31″",
+    d.text((tx + 12, ty + W * 0.185), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′35″",
            font=small, fill=(72, 84, 82, 220))
     sx, sy, ss = W * 0.115, ty + W * 0.235, W * 0.052
     d.rectangle([sx, sy, sx + ss, sy + ss], fill=CINNABAR + (255,))

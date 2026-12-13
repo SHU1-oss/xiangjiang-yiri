@@ -138,7 +138,7 @@ def make(path, w=1920, h=1080):
     sub = ImageFont.truetype(FONT_KAI, int(W * 0.0255))
     d.text((tx + 8, ty + W * 0.135), "配乐与声音设计 · 一部湘江的十二小时", font=sub, fill=(44, 54, 52, 235))
     desc = ImageFont.truetype(FONT_HEI, int(W * 0.0158))
-    d.text((tx + 10, ty + W * 0.183), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′31″",
+    d.text((tx + 10, ty + W * 0.183), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 民族打击乐 ｜ 3′35″",
            font=desc, fill=(66, 78, 75, 225))
     d.text((tx + 10, ty + W * 0.212), "六个段落：晨雾 · 江面 · 稻浪 · 远山 · 归舟 · 灯影",
            font=desc, fill=(66, 78, 75, 215))

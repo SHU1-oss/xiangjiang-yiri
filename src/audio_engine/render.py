@@ -37,6 +37,9 @@ PART_CN = {
     "perc": "打击乐", "pad": "铺底", "fx": "环境声",
 }
 
+# 交付总长：乐曲在 211.11s 收束，另留约 4 秒混响尾音，便于自然结束
+FINAL_SEC = 215.0
+
 
 def write_wav(path: str, x: np.ndarray, bits: int = 24) -> None:
     x = np.clip(x, -1.0, 1.0)
@@ -102,7 +105,7 @@ def _note_audio(note: score.Note) -> np.ndarray:
 
 
 def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
-    total = score.TOTAL + 4.0
+    total = score.TOTAL + 5.0
     dry: dict[str, np.ndarray] = {p: np.zeros((int(total * SR), 2)) for p in PARTS}
     rng = np.random.default_rng(77)
     jitter = {"flute": 0.010, "zheng": 0.007, "strings": 0.014, "bass": 0.008,
@@ -175,11 +178,13 @@ def main() -> None:
     print(f"音符总数 {len(notes)}，总时长 {score.TOTAL:.2f}s")
     wet, dry = render_stems(notes)
 
-    bus = sum(wet.values())[: int(score.TOTAL * SR) + SR * 2]
-    final = synth.master(bus)
-    # 末尾补足到整数秒，便于校验
-    target = int(round(score.TOTAL * 25) / 25)
-    final = final[: int(target * SR)]
+    bus = sum(wet.values())[: int(FINAL_SEC * SR)]
+    final = synth.master(bus)[: int(FINAL_SEC * SR)]
+    # 首尾淡入淡出：起点 30ms 淡入，最后 2 秒余弦淡出，确保首尾采样归零
+    n_in = int(0.03 * SR)
+    final[:n_in] *= np.linspace(0.0, 1.0, n_in)[:, None]
+    n_out = int(2.0 * SR)
+    final[-n_out:] *= (0.5 + 0.5 * np.cos(np.linspace(0.0, np.pi, n_out)))[:, None]
 
     audio_dir = os.path.join(root, "01_音频成品")
     stems_wet = os.path.join(root, "02_工程文件", "stems_wet")
@@ -212,6 +217,7 @@ def main() -> None:
         "channels": 2,
         "peak_dbfs": round(float(peak_db), 2),
         "rms_dbfs": round(float(rms_db), 2),
+        "lufs": round(float(synth.lufs(final)), 1),
         "notes": len(notes),
         "notes_by_part": dict(Counter(n.part for n in notes)),
         "sections": [

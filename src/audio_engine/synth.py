@@ -76,13 +76,13 @@ def flute(freq: float, dur: float, vel: float = 1.0, bright: float = 1.0) -> np.
     env = _env(n, 0.055, 0.16, 0.86, 0.38)
     sig *= env
     # 气声：起音更明显，持续段保留一层薄噪声
-    air = _noise(n, 1200, 7200) * (0.16 * env + 0.05 * np.exp(-t / 0.05))
-    chiff = _noise(n, 2500, 9000) * np.exp(-t / 0.012) * 0.22
+    air = _noise(n, 1200, 9000) * (0.22 * env + 0.06 * np.exp(-t / 0.05))
+    chiff = _noise(n, 2500, 10500) * np.exp(-t / 0.012) * 0.30
     sig = sig + air + chiff
     return _norm(sig, 1.0) * vel
 
 
-def pluck(freq: float, dur: float, vel: float = 1.0, decay: float = 2.4, bright: float = 0.6) -> np.ndarray:
+def pluck(freq: float, dur: float, vel: float = 1.0, decay: float = 2.4, bright: float = 0.68) -> np.ndarray:
     """筝/琵琶类拨弦：谐波衰减 + 拨片瞬态。"""
     n = int((dur + 0.5) * SR)
     t = np.arange(n) / SR
@@ -94,7 +94,7 @@ def pluck(freq: float, dur: float, vel: float = 1.0, decay: float = 2.4, bright:
         amp = (1.0 / k ** (1.15 + 0.55 * (1.0 - bright)))
         dk = decay * (0.75 + 0.5 * k ** 0.85)
         sig += amp * np.exp(-dk * t) * np.sin(2 * np.pi * fk * t + 0.28 * k)
-    click = _noise(n, 1500, 8500) * np.exp(-t / 0.005) * 0.3
+    click = _noise(n, 1500, 11000) * np.exp(-t / 0.005) * 0.42
     sig = sig + click
     env = _env(n, 0.004, 0.02, 0.92, 0.25)
     sig *= env
@@ -115,7 +115,7 @@ def zheng_harmonic(freq: float, dur: float, vel: float = 1.0) -> np.ndarray:
 
 
 def strings(freq: float, dur: float, vel: float = 1.0, attack: float = 0.55,
-            release: float = 0.9, cutoff: float = 2600.0) -> np.ndarray:
+            release: float = 0.9, cutoff: float = 5200.0) -> np.ndarray:
     """弦乐群：三路失谐锯齿波叠加 + 慢起音 + 低通。"""
     n = int((dur + release + 0.15) * SR)
     t = np.arange(n) / SR
@@ -128,8 +128,10 @@ def strings(freq: float, dur: float, vel: float = 1.0, attack: float = 0.55,
                 break
             sig += (1.0 / k ** 1.18) * np.sin(k * ph + 0.35 * k + ph0)
     sig /= 3.0
-    sig = signal.sosfilt(_sos("lowpass", min(cutoff, 7000)), sig)
+    sig = signal.sosfilt(_sos("lowpass", min(cutoff, 9000)), sig)
     sig = signal.sosfilt(_sos("highpass", 70), sig)
+    # 弓毛摩擦噪声：少量 2.6–9.5kHz，增加群感与真实度
+    sig = sig + _noise(n, 2600, 9500) * 0.07 * np.clip(t / 0.6, 0.0, 1.0)
     env = _env(n, attack, 0.35, 0.82, release)
     return _norm(sig * env, 1.0) * vel
 
@@ -169,7 +171,7 @@ def drum_big(vel: float = 1.0, freq: float = 78.0) -> np.ndarray:
     t = np.arange(n) / SR
     f = freq * (0.55 + 0.45 * np.exp(-t / 0.07))
     ph = 2 * np.pi * np.cumsum(f) / SR
-    body = np.sin(ph) * np.exp(-t / 0.22)
+    body = np.sin(ph) * np.exp(-t / 0.22) + 0.55 * np.sin(2 * np.pi * 47.0 * t) * np.exp(-t / 0.40)
     skin = _noise(n, 60, 900) * np.exp(-t / 0.045) * 0.35
     return _norm(body + skin, 1.0) * vel
 
@@ -354,20 +356,51 @@ class Mix:
         return out
 
 
-def master(x: np.ndarray, target_peak_db: float = -1.0) -> np.ndarray:
-    """母带处理：去直流、轻微压缩、软限幅、峰值归一。"""
-    x = signal.sosfilt(_sos("highpass", 28), x, axis=0)
-    # 静态均衡：削减 300Hz 附近淤积，提升 2.5kHz 存在感与 7kHz 空气感
+def lufs(x: np.ndarray) -> float:
+    """ITU-R BS.1770 积分响度（近似实现，用于母带定标）。"""
+    b1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]
+    a1 = [1.0, -1.69065929318241, 0.73248077421585]
+    b2 = [1.0, -2.0, 1.0]
+    a2 = [1.0, -1.99004745483398, 0.99007225036621]
+    y = signal.lfilter(b2, a2, signal.lfilter(b1, a1, x, axis=0), axis=0)
+    ms = np.mean(y ** 2, axis=1)
+    win, hop = int(0.4 * SR), int(0.1 * SR)
+    if len(ms) < win:
+        return float(-0.691 + 10 * np.log10(np.mean(ms) + 1e-12))
+    nb = 1 + (len(ms) - win) // hop
+    blocks = np.array([np.mean(ms[i * hop:i * hop + win]) for i in range(nb)])
+    lv = -0.691 + 10 * np.log10(np.maximum(blocks, 1e-12))
+    gate = lv > -70
+    if not gate.any():
+        return -70.0
+    rel = -0.691 + 10 * np.log10(np.mean(blocks[gate])) - 10
+    g2 = gate & (lv > rel)
+    use = g2 if g2.any() else gate
+    return float(-0.691 + 10 * np.log10(np.mean(blocks[use])))
+
+
+def master(x: np.ndarray, target_peak_db: float = -1.0,
+           target_lufs: float = -13.65) -> np.ndarray:
+    """母带：高通、三段均衡、空气感激励、压缩、响度归一、软限幅。"""
+    x = signal.sosfilt(_sos("highpass", 26), x, axis=0)
+    # 静态均衡：补低频下潜、让出 360Hz、提 3.2kHz 存在感、6.5kHz 以上加空气
     n = len(x)
     f = np.fft.rfftfreq(n, 1 / SR)
+    lf = np.maximum(f, 1.0)
     gain = np.ones_like(f)
-    gain *= 10 ** (-1.6 * np.exp(-((np.log(np.maximum(f, 1.0) / 320.0)) ** 2) / 0.42) / 20)
-    gain *= 10 ** (1.8 / (1 + np.exp(-(f - 2400) / 700)) / 20)
-    gain *= 10 ** (1.7 / (1 + np.exp(-(f - 7000) / 2200)) / 20)
+    gain *= 10 ** (2.6 / (1 + np.exp((lf - 85.0) / 45.0)) / 20)
+    gain *= 10 ** (-2.2 * np.exp(-((np.log(lf / 360.0)) ** 2) / 0.55) / 20)
+    gain *= 10 ** (2.0 / (1 + np.exp(-(lf - 3200.0) / 900.0)) / 20)
+    gain *= 10 ** (4.5 / (1 + np.exp(-(lf - 6500.0) / 1800.0)) / 20)
+    gain *= 10 ** (2.5 / (1 + np.exp(-(lf - 12000.0) / 3000.0)) / 20)
     for ch in range(x.shape[1]):
         spec = np.fft.rfft(x[:, ch])
         x[:, ch] = np.fft.irfft(spec * gain, n)
-    # 简易前馈压缩：阈值 -20dB，比率 2:1，起音 12ms，释放 180ms
+    # 高频激励：3kHz 以上软饱和后取 5kHz 以上成分，补足 8–16k 的谐波
+    hp = signal.sosfilt(_sos("highpass", 3000), x, axis=0)
+    exc = signal.sosfilt(_sos("highpass", 5000), np.tanh(hp * 3.0), axis=0)
+    x = x + 0.12 * exc
+    # 简易前馈压缩：阈值 -22dB，比率 2:1，起音 12ms，释放 180ms
     mono = np.max(np.abs(x), axis=1)
     env = np.zeros_like(mono)
     a_att = np.exp(-1.0 / (0.012 * SR))
@@ -377,14 +410,16 @@ def master(x: np.ndarray, target_peak_db: float = -1.0) -> np.ndarray:
         v = mono[i]
         prev = a_att * prev + (1 - a_att) * v if v > prev else a_rel * prev + (1 - a_rel) * v
         env[i] = prev
-    thr = 10 ** (-20 / 20)
+    thr = 10 ** (-22 / 20)
     ratio = 2.0
     gain = np.ones_like(env)
     mask = env > thr
     gain[mask] = (thr + (env[mask] - thr) / ratio) / np.maximum(env[mask], 1e-9)
     x = x * gain[:, None]
-    # 软限幅
-    x = np.tanh(x * 1.25) / 1.25
+    # 响度归一到目标值，再软限幅并锁定峰值
+    cur = lufs(x)
+    x = x * 10 ** ((target_lufs - cur) / 20.0)
+    x = np.tanh(x * 1.02) / 1.02
     peak = np.max(np.abs(x)) + 1e-12
     x = x / peak * (10 ** (target_peak_db / 20.0))
     return x
