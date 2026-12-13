@@ -95,7 +95,7 @@ def ai_doc():
     D.code_block(doc, """# 本机真实运行（2026-12-13）
 python render.py --out ..\\..
 音符总数 1562，总时长 211.11s
-{"duration_sec": 215.0, "peak_dbfs": -1.0, "rms_dbfs": -15.3, "stem_sum_diff": 0.0}
+{"duration_sec": 215.0, "peak_dbfs": -1.0, "rms_dbfs": -15.94, "stem_sum_diff": 0.0}
 
 ffmpeg -i 湘江一日_母带_48k24bit.wav -codec:a libmp3lame -b:a 320k 湘江一日_母带_320kbps.mp3
 Stream #0:0: Video: h264 1920x1080 25 fps
@@ -106,13 +106,13 @@ Stream #0:1: Audio: aac 48000 Hz stereo 320 kb/s
     D.h(doc, "五、导出物清单", 1)
     rows = [
         ["文件", "格式", "大小", "SHA-256（前 32 位）"],
-        ["湘江一日_母带_48k24bit.wav", "WAV 48k/24bit", "60.8 MB", INFO["files"]["master_wav"]["sha256"][:32]],
-        ["湘江一日_母带_320kbps.mp3", "MP3 320kbps", "8.4 MB", INFO["files"]["master_mp3"]["sha256"][:32]],
-        ["stems_wet（8 组）", "WAV 48k/24bit", "约 480 MB", "见工程清单"],
-        ["stems_dry（8 组）", "WAV 48k/24bit", "约 480 MB", "见工程清单"],
+        ["湘江一日_母带_48k24bit.wav", "WAV 48k/24bit", "59.1 MB", INFO["files"]["master_wav"]["sha256"][:32]],
+        ["湘江一日_母带_320kbps.mp3", "MP3 320kbps", "8.2 MB", INFO["files"]["master_mp3"]["sha256"][:32]],
+        ["stems_wet（8 组）", "WAV 48k/24bit", "约 470 MB", "见工程清单"],
+        ["stems_dry（8 组）", "WAV 48k/24bit", "约 470 MB", "见工程清单"],
         ["湘江一日.mid", "SMF-1", "13.5 KB", "随包"],
         ["湘江一日_主题总谱.pdf", "PDF", "50.9 KB", "随包"],
-        ["湘江一日_展演视频_1080p.mp4", "MP4 H.264/AAC", "34.8 MB", "随包"],
+        ["湘江一日_展演视频_1080p.mp4", "MP4 H.264/AAC", "36.6 MB", "随包"],
     ]
     D.table(doc, rows, widths=[6.2, 3.6, 2.4, 4.4], size=8.5, caption="表 3　主要导出物")
 
@@ -124,7 +124,7 @@ Stream #0:1: Audio: aac 48000 Hz stereo 320 kb/s
         ["随机种子", "20261213（所有噪声、抖动、混响 IR）"],
         ["采样率 / 位深", "48 000 Hz / 24 bit"],
         ["总时长", "215.0 s"],
-        ["峰值 / RMS", "−1.0 dBFS / −15.3 dBFS"],
+        ["峰值 / RMS", "−1.0 dBFS / −15.9 dBFS"],
         ["分轨求和误差", "0.0"],
     ]
     D.table(doc, rows, widths=[4.6, 10.4], size=9, caption="表 4　复现环境与校验值")

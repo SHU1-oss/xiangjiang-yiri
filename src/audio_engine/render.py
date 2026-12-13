@@ -31,7 +31,7 @@ PARTS = {
     "perc":    (0.60,  0.06, 0.24),
     "pad":     (0.46,  0.00, 0.50),
     "fx":      (0.26,  0.00, 0.40),
-    "vocal":   (1.60,  0.00, 0.34),
+    "vocal":   (2.30,  0.00, 0.34),
 }
 
 PART_CN = {
@@ -193,7 +193,9 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
     for part in dry:
         dry[part] *= auto[:, None]
 
-    # 人声轨：渲染 → 处理 → 叠入总线；竹笛与筝按人声活动度让位
+    # 人声轨：渲染 → 处理 → 叠入总线；竹笛与筝按人声活动度让位。
+    # 竹笛与人声音域完全重叠（A4—E6 对 A4—A5），是最大的掩蔽源，
+    # 所以让位必须做足：人声活动度按 90 分位归一（唱到常规音量即让位到位）。
     from scipy import signal as sg
 
     vox = vocal_score.render()
@@ -204,7 +206,7 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
     dyn = np.ones(n)
     for s in score.SECTIONS:
         dyn[int(s.start * SR):min(n, int((s.start + s.dur) * SR))] = \
-            {"s2": 1.00, "s3": 1.00, "s4": 1.26, "s5": 0.82, "s6": 0.70}.get(s.key, 1.0)
+            {"s2": 1.00, "s3": 1.00, "s4": 1.26, "s5": 0.92, "s6": 0.78}.get(s.key, 1.0)
     a_dyn = np.exp(-1.0 / (0.5 * SR))
     dyn = sg.lfilter([1 - a_dyn], [1, -a_dyn], dyn)
     dry["vocal"] += vox * PARTS["vocal"][0] * dyn[:, None]
@@ -212,9 +214,9 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
     a_sm = np.exp(-1.0 / (0.15 * SR))
     act = sg.lfilter([1 - a_sm], [1, -a_sm], act)
     ref = np.percentile(act[act > 1e-5], 90) if (act > 1e-5).any() else 1.0
-    act = np.clip(act / (2.2 * ref + 1e-9), 0.0, 1.0)
-    dry["flute"] *= (1.0 - 0.42 * act)[:, None]
-    dry["zheng"] *= (1.0 - 0.20 * act)[:, None]
+    act = np.clip(act / (1.15 * ref + 1e-9), 0.0, 1.0)
+    dry["flute"] *= (1.0 - 0.55 * act)[:, None]
+    dry["zheng"] *= (1.0 - 0.30 * act)[:, None]
 
     ir = synth.make_ir()
     wet: dict[str, np.ndarray] = {}

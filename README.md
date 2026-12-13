@@ -10,7 +10,7 @@
 | 作品类别 | 歌曲类（原创词曲 + 自研人声合成） |
 | 时长 | 3 分 35 秒（215.0 s） |
 | 采样规格 | 48 kHz / 24 bit / 立体声 |
-| 母带指标 | 峰值 −1.0 dBFS，RMS −15.3 dBFS，−14.8 LUFS |
+| 母带指标 | 峰值 −1.0 dBFS，RMS −15.9 dBFS，−14.9 LUFS |
 | 音符事件 | 1562 个器乐事件 + 104 个人声音节（竹笛 144、筝 636、弦乐 250、低音 246、打击 278、氛围 8） |
 | 作者 | 何利书 · 计算机学院 计科 2409 班 · 学号 2403020603 |
 | 指导教师 | 胡舟 |
@@ -24,8 +24,8 @@
 | 内容 | 地址 |
 | --- | --- |
 | 在线试听（320 kbps 母带） | [`audio/xiangjiang-yiri-320.mp3`](audio/xiangjiang-yiri-320.mp3) |
-| 展演视频（在线 720p 轻量版） | [Release v1.2 720p](https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-720p.mp4) |
-| 展演视频（1080p 原片 / 25fps / H.264） | [Release v1.2 1080p](https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-1080p.mp4) |
+| 展演视频（在线 720p 轻量版） | [Release v1.3 720p](https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.3/xiangjiang-yiri-720p.mp4) |
+| 展演视频（1080p 原片 / 25fps / H.264） | [Release v1.3 1080p](https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.3/xiangjiang-yiri-1080p.mp4) |
 | 设计说明书（14 页） | [`docs/design.pdf`](docs/design.pdf) |
 | AI 工具使用说明（4 页） | [`docs/ai-tools.pdf`](docs/ai-tools.pdf) |
 | 素材资源与授权说明（3 页） | [`docs/license.pdf`](docs/license.pdf) |
@@ -46,7 +46,7 @@
    └─ tools/                 文档生成与 docx→pdf 转换脚本
 ```
 
-展演视频不在仓库里（体积大），统一放在 [Release v1.2](https://github.com/SHU1-oss/xiangjiang-yiri/releases/tag/v1.2)；作品包 `09_线上展示页/media/` 内另附 720p / 1080p 两个本地文件，供离线打开时播放。
+展演视频不在仓库里（体积大），统一放在 [Release v1.3](https://github.com/SHU1-oss/xiangjiang-yiri/releases/tag/v1.3)；作品包 `09_线上展示页/media/` 内另附 720p / 1080p 两个本地文件，供离线打开时播放。
 
 ## 三、技术路线
 
@@ -77,7 +77,8 @@ score.py（1562 个音符事件）
 
 声音设计要点：
 
-- **人声**：自研共振峰合成，按韵母取 F1—F5，气声 18%—28%，4.9 Hz 延迟颤音，字头滑音与长音下滑；无真人声线采样，不调用 AI 歌声模型。声道用五级二阶带通**并联**（相邻支路交替符号相加），而不是谐振器级联——级联裙边 −12 dB/oct、四级相乘即 −48 dB/oct，会把 4 kHz 以上压掉 40—60 dB，听感退化成“一条正弦加少量泛音”。改用并联后人声干声谐噪比由 6.8 dB 升到 14.3 dB，1—4 kHz 能量占比由 12.2% 升到 25.4%，成品混音里该频段人声由低于伴奏 0.8 dB 变为高出 3.0 dB。
+- **人声**：自研共振峰合成，按韵母取 F1—F5，气声 18%—28%，4.9 Hz 延迟颤音，字头滑音与长音下滑；无真人声线采样，不调用 AI 歌声模型。声道用五级二阶带通**并联**（相邻支路交替符号相加），而不是谐振器级联——级联裙边 −12 dB/oct、四级相乘即 −48 dB/oct，会把 4 kHz 以上压掉 40—60 dB，听感退化成“一条正弦加少量泛音”。改用并联后人声干声谐噪比由 6.8 dB 升到 14.3 dB，1—4 kHz 能量占比由 12.2% 升到 25.4%。
+- **人声让位**：实测竹笛音域（A4—E6）与人声（A4—A5）完全重叠，是唯一的主要掩蔽者——300—4000 Hz 内竹笛只比人声低 2.78 dB，其余分轨均低 17 dB 以上，主歌与副歌里人声只比伴奏高 1.6—1.8 dB，全曲 18.5% 的人声帧被伴奏完全盖住。修正办法：人声总线电平 1.60 → 2.30，竹笛让位深度 0.42 → 0.55、筝 0.20 → 0.30，并把让位活动度的归一化分母由 2.2 倍改为 1.15 倍，使常规音量下也能真正触发让位。修正后各段人声在 300—4000 Hz 上领先伴奏 7.3—10.7 dB，被掩蔽帧占比降到 8.8%，整体响度仍为 −14.9 LUFS。
 - **竹笛**：10 次谐波加法合成，4.75 Hz 延迟颤音，叠加 1.2–7.2 kHz 气声与 2.2 kHz 管体共振。
 - **筝**：16 次谐波独立衰减，拨片噪声瞬态；泛音奏法只保留 1/2/3 次谐波。
 - **弦乐**：三路 ±0.5% 失谐锯齿波，2.6 kHz 低通，慢起音，负责“气层”。
