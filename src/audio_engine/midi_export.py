@@ -50,7 +50,7 @@ def _track(events: list[tuple[int, int, bytes]]) -> bytes:
     return b"MTrk" + struct.pack(">I", len(body)) + bytes(body)
 
 
-def export(path: str) -> None:
+def export(path: str, with_vocal: bool = False) -> None:
     notes, sections = score.build()
 
     def tick(t: float) -> int:
@@ -91,18 +91,21 @@ def export(path: str) -> None:
         by_part[n.part].append((on, 1, bytes([0x90 | ch, key, vel])))
         by_part[n.part].append((off, 0, bytes([0x80 | ch, key, 0])))
 
-    # 人声轨：音符 + 歌词（FF 05 元事件，UTF-8）
-    for t, dur, midi, ch_, onset, final, vel, _p in vocal_score.events():
-        on = tick(t)
-        off = tick(t + dur)
-        v = max(1, min(127, int(round(vel * 127))))
-        by_part["vocal"].append((on, 1, bytes([0x95, int(midi), v])))
-        by_part["vocal"].append((off, 0, bytes([0x85, int(midi), 0])))
-        txt = ch_.encode("utf-8")
-        by_part["vocal"].append((on, 2, b"\xff\x05" + _vlq(len(txt)) + txt))
+    if with_vocal:
+        # 人声轨：音符 + 歌词（FF 05 元事件，UTF-8）
+        for t, dur, midi, ch_, onset, final, vel, _p in vocal_score.events():
+            on = tick(t)
+            off = tick(t + dur)
+            v = max(1, min(127, int(round(vel * 127))))
+            by_part["vocal"].append((on, 1, bytes([0x95, int(midi), v])))
+            by_part["vocal"].append((off, 0, bytes([0x85, int(midi), 0])))
+            txt = ch_.encode("utf-8")
+            by_part["vocal"].append((on, 2, b"\xff\x05" + _vlq(len(txt)) + txt))
 
     tracks = [_track(tempo_events)]
-    for part in ("vocal", "flute", "zheng", "strings", "bass", "pad", "perc"):
+    parts = (("vocal", "flute", "zheng", "strings", "bass", "pad", "perc") if with_vocal
+             else ("flute", "zheng", "strings", "bass", "pad", "perc"))
+    for part in parts:
         tracks.append(_track(by_part[part]))
     header = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), PPQ)
     with open(path, "wb") as f:
@@ -112,5 +115,6 @@ def export(path: str) -> None:
 
 
 if __name__ == "__main__":
-    export("湘江一日.mid")
+    import sys
+    export("湘江一日.mid", with_vocal="--with-vocal" in sys.argv)
     print("ok")

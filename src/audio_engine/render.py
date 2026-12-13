@@ -137,7 +137,8 @@ def _note_audio(note: score.Note) -> np.ndarray:
     raise ValueError(note.part)
 
 
-def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
+def render_stems(notes: list[score.Note],
+                 with_vocal: bool = True) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
     total = score.TOTAL + 5.0
     dry: dict[str, np.ndarray] = {p: np.zeros((int(total * SR), 2)) for p in PARTS}
     rng = np.random.default_rng(77)
@@ -193,30 +194,33 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
     for part in dry:
         dry[part] *= auto[:, None]
 
-    # 人声轨：渲染 → 处理 → 叠入总线；竹笛与筝按人声活动度让位。
-    # 竹笛与人声音域完全重叠（A4—E6 对 A4—A5），是最大的掩蔽源，
-    # 所以让位必须做足：人声活动度按 90 分位归一（唱到常规音量即让位到位）。
-    from scipy import signal as sg
+    if with_vocal:
+        # 人声轨：渲染 → 处理 → 叠入总线；竹笛与筝按人声活动度让位。
+        # 竹笛与人声音域完全重叠（A4—E6 对 A4—A5），是最大的掩蔽源，
+        # 所以让位必须做足：人声活动度按 90 分位归一（唱到常规音量即让位到位）。
+        from scipy import signal as sg
 
-    vox = vocal_score.render()
-    n = len(dry["vocal"])
-    if len(vox) < n:
-        vox = np.pad(vox, ((0, n - len(vox)), (0, 0)))
-    vox = _vocal_chain(vox[:n])
-    dyn = np.ones(n)
-    for s in score.SECTIONS:
-        dyn[int(s.start * SR):min(n, int((s.start + s.dur) * SR))] = \
-            {"s2": 1.00, "s3": 1.00, "s4": 1.26, "s5": 0.92, "s6": 0.78}.get(s.key, 1.0)
-    a_dyn = np.exp(-1.0 / (0.5 * SR))
-    dyn = sg.lfilter([1 - a_dyn], [1, -a_dyn], dyn)
-    dry["vocal"] += vox * PARTS["vocal"][0] * dyn[:, None]
-    act = np.abs(vox).mean(axis=1)
-    a_sm = np.exp(-1.0 / (0.15 * SR))
-    act = sg.lfilter([1 - a_sm], [1, -a_sm], act)
-    ref = np.percentile(act[act > 1e-5], 90) if (act > 1e-5).any() else 1.0
-    act = np.clip(act / (1.15 * ref + 1e-9), 0.0, 1.0)
-    dry["flute"] *= (1.0 - 0.55 * act)[:, None]
-    dry["zheng"] *= (1.0 - 0.30 * act)[:, None]
+        vox = vocal_score.render()
+        n = len(dry["vocal"])
+        if len(vox) < n:
+            vox = np.pad(vox, ((0, n - len(vox)), (0, 0)))
+        vox = _vocal_chain(vox[:n])
+        dyn = np.ones(n)
+        for s in score.SECTIONS:
+            dyn[int(s.start * SR):min(n, int((s.start + s.dur) * SR))] = \
+                {"s2": 1.00, "s3": 1.00, "s4": 1.26, "s5": 0.92, "s6": 0.78}.get(s.key, 1.0)
+        a_dyn = np.exp(-1.0 / (0.5 * SR))
+        dyn = sg.lfilter([1 - a_dyn], [1, -a_dyn], dyn)
+        dry["vocal"] += vox * PARTS["vocal"][0] * dyn[:, None]
+        act = np.abs(vox).mean(axis=1)
+        a_sm = np.exp(-1.0 / (0.15 * SR))
+        act = sg.lfilter([1 - a_sm], [1, -a_sm], act)
+        ref = np.percentile(act[act > 1e-5], 90) if (act > 1e-5).any() else 1.0
+        act = np.clip(act / (1.15 * ref + 1e-9), 0.0, 1.0)
+        dry["flute"] *= (1.0 - 0.55 * act)[:, None]
+        dry["zheng"] *= (1.0 - 0.30 * act)[:, None]
+    # 纯器乐版（with_vocal=False）：不叠入人声，也不做让位，
+    # 竹笛与筝恢复完整电平，由竹笛与筝承担主旋律。
 
     ir = synth.make_ir()
     wet: dict[str, np.ndarray] = {}
@@ -229,12 +233,14 @@ def render_stems(notes: list[score.Note]) -> dict[str, np.ndarray]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="输出根目录（作品包）")
+    ap.add_argument("--with-vocal", action="store_true",
+                    help="附带人声版（默认交付为纯器乐版，不渲染人声）")
     args = ap.parse_args()
     root = args.out
 
     notes, sections = score.build()
     print(f"音符总数 {len(notes)}，总时长 {score.TOTAL:.2f}s")
-    wet, dry = render_stems(notes)
+    wet, dry = render_stems(notes, with_vocal=args.with_vocal)
 
     bus = sum(wet.values())[: int(FINAL_SEC * SR)]
     final = synth.master(bus)[: int(FINAL_SEC * SR)]
@@ -257,8 +263,12 @@ def main() -> None:
                     "-codec:a", "libmp3lame", "-b:a", "320k", mp3], check=True)
 
     for part, buf in wet.items():
+        if part == "vocal" and not args.with_vocal:
+            continue  # 纯器乐版不输出人声分轨
         write_wav(os.path.join(stems_wet, f"{part}_{PART_CN[part]}_wet.wav"), buf[: len(final)], 24)
     for part, buf in dry.items():
+        if part == "vocal" and not args.with_vocal:
+            continue
         write_wav(os.path.join(stems_dry, f"{part}_{PART_CN[part]}_dry.wav"), buf[: len(final)], 24)
 
     # 总线校验：分轨求和与母带前总线的差异

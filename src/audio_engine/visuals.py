@@ -135,10 +135,10 @@ def make_cover(path: str, w: int = 1920, h: int = 1080) -> None:
     d.text((tx + 6, ty + 8), "湘江一日", font=title_font, fill=(0, 0, 0, 60))
     d.text((tx, ty), "湘江一日", font=title_font, fill=INK + (255,))
     sub_font = ImageFont.truetype(FONT_KAI, int(W * 0.026))
-    d.text((tx + 10, ty + W * 0.135), "歌曲 · 一部湘江的十二小时", font=sub_font,
+    d.text((tx + 10, ty + W * 0.135), "配乐 · 一部湘江的十二小时", font=sub_font,
            fill=(52, 62, 60, 235))
     small = ImageFont.truetype(FONT_HEI, int(W * 0.0165))
-    d.text((tx + 12, ty + W * 0.185), "A 羽五声调式 ｜ 女声 · 竹笛 · 筝 · 弦乐 · 打击乐 ｜ 3′35″",
+    d.text((tx + 12, ty + W * 0.185), "A 羽五声调式 ｜ 竹笛 · 筝 · 弦乐 · 打击乐 ｜ 3′35″",
            font=small, fill=(72, 84, 82, 220))
     sx, sy, ss = W * 0.115, ty + W * 0.235, W * 0.052
     d.rectangle([sx, sy, sx + ss, sy + ss], fill=CINNABAR + (255,))
@@ -213,18 +213,13 @@ def make_mood_chart(path: str, wav: str) -> None:
 def make_structure_chart(path: str) -> None:
     setup_cn_font()
     notes, _ = score.build()
-    import vocal_score
-    v_events = vocal_score.events()
-    rows = [("人声", "vocal"), ("竹笛", "flute"), ("筝", "zheng"), ("弦乐", "strings"),
+    rows = [("竹笛", "flute"), ("筝", "zheng"), ("弦乐", "strings"),
             ("低音", "bass"), ("打击乐", "perc")]
     counts = {}
     for _label, part in rows:
         counts[part] = []
         for s in score.SECTIONS:
-            if part == "vocal":
-                c = sum(1 for e in v_events if s.start <= e[0] < s.start + s.dur)
-            else:
-                c = sum(1 for n in notes if n.part == part and s.start <= n.t < s.start + s.dur)
+            c = sum(1 for n in notes if n.part == part and s.start <= n.t < s.start + s.dur)
             counts[part].append(c)
     fig, ax = plt.subplots(figsize=(13, 5.0), dpi=140)
     fig.patch.set_facecolor("#F4EFE4")

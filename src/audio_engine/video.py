@@ -206,6 +206,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=float, default=0)
     ap.add_argument("--crf", type=int, default=19)
+    ap.add_argument("--with-vocal", action="store_true",
+                    help="附带人声版（默认交付为纯器乐版，不画歌词字幕与声部指示）")
     args = ap.parse_args()
     notes, sections = score.build()
     # 以母带实际长度为准，保证末尾混响尾音也进入视频
@@ -215,10 +217,16 @@ def main():
     n_frames = int(dur * FPS)
     B, mono = bands(args.wav, int(total * FPS))
     live = active_parts(notes, int(total * FPS))
-    live["vocal"] = vocal_flags(int(total * FPS))
+    if args.with_vocal:
+        live["vocal"] = vocal_flags(int(total * FPS))
     bgs = {k: background(k) for k in PALETTES}
-    lyrics = [(a, b, text_img(s, FONT_KAI, 52, (250, 246, 235, 238)))
-              for a, b, s in lyric_lines()]
+    lyrics = ([(a, b, text_img(s, FONT_KAI, 52, (250, 246, 235, 238)))
+               for a, b, s in lyric_lines()] if args.with_vocal else [])
+    sub_title = "歌曲 · 一部湘江的十二小时" if args.with_vocal else "配乐 · 一部湘江的十二小时"
+    desc_mid = "女声与民乐" if args.with_vocal else "民族器乐"
+    end_line = ("全部音色（含人声）由自研 Python 合成引擎生成 · 无第三方采样 · 无 AI 音频工具"
+                if args.with_vocal else
+                "全部音色由自研 Python 合成引擎生成 · 无第三方采样 · 无 AI 音频工具")
 
     proc = subprocess.Popen(
         [FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
@@ -317,7 +325,9 @@ def main():
 
         # 右侧声部指示
         labels = [("笛", "flute"), ("筝", "zheng"), ("弦", "strings"), ("低", "bass"),
-                  ("打", "perc"), ("声", "vocal")]
+                  ("打", "perc")]
+        if args.with_vocal:
+            labels.append(("声", "vocal"))
         d.text((W - 132, 214), "声部", font=f_sec2, fill=(40, 50, 46, 150))
         for k, (cn, key) in enumerate(labels):
             on = live[key][min(i, len(live[key]) - 1)]
@@ -343,10 +353,10 @@ def main():
         if t < 6.8:
             a = 1.0 if t < 5.4 else max(0.0, (6.8 - t) / 1.4)
             d.text((122, H * 0.30), "湘江一日", font=f_title, fill=(26, 31, 30, int(246 * a)))
-            d.text((130, H * 0.30 + 192), "歌曲 · 一部湘江的十二小时", font=f_sub,
+            d.text((130, H * 0.30 + 192), sub_title, font=f_sub,
                    fill=(44, 54, 51, int(232 * a)))
             d.text((134, H * 0.30 + 264),
-                   f"AI 计算机音乐创作 ｜ 女声与民乐 ｜ {int(total) // 60}′{int(total) % 60:02d}″", font=f_desc,
+                    f"AI 计算机音乐创作 ｜ {desc_mid} ｜ {int(total) // 60}′{int(total) % 60:02d}″", font=f_desc,
                    fill=(60, 72, 68, int(208 * a)))
             d.rectangle([134, H * 0.30 + 322, 134 + 220 * a, H * 0.30 + 328],
                         fill=CINNABAR + (int(230 * a),))
@@ -360,7 +370,7 @@ def main():
             d.text((150, H * 0.34), "湘江一日", font=f_end1, fill=(238, 232, 217, int(250 * a)))
             d.text((154, H * 0.34 + 130), "作曲 / 编曲 / 声音设计：何利书", font=f_end2,
                    fill=(220, 214, 200, int(230 * a)))
-            d.text((154, H * 0.34 + 186), "全部音色（含人声）由自研 Python 合成引擎生成 · 无第三方采样 · 无 AI 音频工具",
+            d.text((154, H * 0.34 + 186), end_line,
                    font=f_end3, fill=(196, 192, 180, int(210 * a)))
             d.text((154, H * 0.34 + 226), "计算机学院 计科 2409 班 ｜ 2026", font=f_end3,
                    fill=(186, 182, 170, int(190 * a)))
