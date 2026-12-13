@@ -4,14 +4,20 @@
 不使用任何 AI 歌声模型或真人采样，音色为原创的"清亮偏冷、气声偏多"女声。
 
 信号链
-    声门源（锯齿相位 + 一阶低通 + jitter）
-      → 声道（5 个二阶谐振器级联，按韵母取 F1—F5）
-      → 气声（带限噪声，按音节比例混入）
+    声门源（脉冲串 + 单极点低通 + jitter）
+      → 声道（5 个二阶带通并联，按韵母取 F1—F5）
+      → 气声（带限噪声，经同一声道整形，并受声门周期调制）
       → 包络（声母段 + 韵母段 + 韵尾）
+
+为什么用并联而不是级联
+    级联谐振器的裙边是 -12 dB/oct，四个相乘就是 -48 dB/oct，4 kHz 以上会被压掉
+    40—60 dB，实际听感是"一根正弦加一点泛音"。并联带通的裙边只有 -6 dB/oct，
+    相邻共振峰之间用交替符号相加，高频不会塌掉，谐波分布更接近真实人声。
 
 演唱处理
     - 字头上滑（scoop）约 30—50 音分；
     - 颤音 4.9 Hz，延迟 0.22 s 起振，深度 10—26 音分；
+    - 高音区 F1 向基频靠拢（共振峰调谐），与真实女高音的元音中性化一致；
     - 长音尾部轻微下滑，模拟气息收束。
 """
 from __future__ import annotations
@@ -23,18 +29,20 @@ from synth import SR
 
 # ---------------------------------------------------------------- 韵母表
 
-# 女声共振峰（Hz）：F1、F2、F3、F4 与带宽（Hz）
-VOWELS: dict[str, tuple[float, float, float, float, tuple[float, float, float, float]]] = {
-    "a": (850.0, 1220.0, 2810.0, 3500.0, (80.0, 90.0, 120.0, 140.0)),
-    "o": (500.0, 900.0, 2650.0, 3400.0, (75.0, 85.0, 120.0, 140.0)),
-    "e": (610.0, 1900.0, 2800.0, 3600.0, (70.0, 100.0, 120.0, 140.0)),
-    "i": (310.0, 2790.0, 3310.0, 3700.0, (60.0, 90.0, 130.0, 140.0)),
-    "u": (370.0, 950.0, 2670.0, 3400.0, (65.0, 85.0, 120.0, 140.0)),
-    "v": (300.0, 2200.0, 2950.0, 3600.0, (60.0, 95.0, 125.0, 140.0)),
-    "r": (490.0, 1350.0, 1690.0, 3300.0, (70.0, 95.0, 130.0, 140.0)),
-    "n": (280.0, 1100.0, 2400.0, 3300.0, (90.0, 110.0, 130.0, 140.0)),
-    "m": (260.0, 1000.0, 2300.0, 3200.0, (90.0, 110.0, 130.0, 140.0)),
+# 女声共振峰（Hz）：F1—F5 与带宽（Hz）
+VOWELS: dict[str, tuple[float, float, float, float, float, tuple[float, float, float, float, float]]] = {
+    "a": (850.0, 1220.0, 2810.0, 3500.0, 4500.0, (190.0, 170.0, 250.0, 330.0, 420.0)),
+    "o": (500.0, 900.0, 2650.0, 3400.0, 4500.0, (140.0, 170.0, 240.0, 320.0, 420.0)),
+    "e": (610.0, 1900.0, 2800.0, 3600.0, 4500.0, (140.0, 180.0, 250.0, 330.0, 420.0)),
+    "i": (310.0, 2790.0, 3310.0, 3700.0, 4500.0, (120.0, 190.0, 260.0, 340.0, 420.0)),
+    "u": (370.0, 950.0, 2670.0, 3400.0, 4500.0, (120.0, 160.0, 240.0, 320.0, 420.0)),
+    "v": (300.0, 2200.0, 2950.0, 3600.0, 4500.0, (120.0, 180.0, 250.0, 330.0, 420.0)),
+    "r": (490.0, 1350.0, 1690.0, 3300.0, 4500.0, (130.0, 170.0, 220.0, 320.0, 420.0)),
+    "n": (280.0, 1100.0, 2400.0, 3300.0, 4500.0, (120.0, 160.0, 230.0, 320.0, 420.0)),
+    "m": (260.0, 1000.0, 2300.0, 3200.0, 4500.0, (120.0, 160.0, 230.0, 320.0, 420.0)),
 }
+
+N_FORMANT = 5
 
 # 韵母 → [(单元音, 时长占比)]
 FINALS: dict[str, list[tuple[str, float]]] = {
@@ -74,6 +82,20 @@ ONSETS = {
 
 SEED = 20261213
 
+# ---------------------------------------------------------------- 可调参数
+# 这些量直接决定"清晰度 vs 气声"的平衡，按声学指标扫描后定值。
+SRC_POLE_A = 0.970        # 声门源单极点（越大越暗；0.970 ≈ 233 Hz 拐点）
+SRC_POLE_B = 0.0          # 第二级单极点；取 0 表示只用一级，源谱约 -6 dB/oct
+SRC_LOWPASS = 11000.0     # 声源低通截止（Hz）
+FORMANT_GAINS = (1.00, 1.00, 0.82, 0.66, 0.52)   # F1—F5 并联支路增益
+FORMANT_SIGNS = (1.0, -1.0, 1.0, -1.0, 1.0)      # 交替符号：相邻共振峰之间相加
+AIR_MIX = 0.075           # 气声相对谐波的能量配比
+ONSET_GAINS = {"stop": 0.46, "affric": 0.36, "fric": 0.28}   # 声母段电平
+F1_TUNE_START = 500.0     # 基频高于此值后，F1 开始向基频靠拢
+F1_TUNE_DIV = 400.0       # 靠拢速度
+F1_TUNE_MAX = 0.85        # 靠拢上限
+F1_TUNE_RATIO = 0.92      # F1 调谐目标 = F1_TUNE_RATIO × 基频
+
 
 # ---------------------------------------------------------------- 基础构件
 
@@ -91,25 +113,39 @@ def _noise(n: int, lo: float, hi: float, rng: np.random.Generator) -> np.ndarray
     return x / (np.max(np.abs(x)) + 1e-9)
 
 
-def _formant(x: np.ndarray, key: str, f0: float = 0.0) -> np.ndarray:
-    """5 个二阶谐振器级联，模拟声道共鸣。
+def _bp_coef(f: float, bw: float) -> tuple[float, float, float, float]:
+    """峰值增益归一的二阶带通系数：(b0, a1, a2, 幅度归一系数)。
 
-    高音区（f0 > 340 Hz）把 F1 向 520 Hz 靠拢：这是真实女声在高音区
-    元音中性化的现象，也能避免 F1 落在基频以下而"听不见"。
+    传递函数 H(z) = amp·(1 - z⁻²) / (1 + a1·z⁻¹ + a2·z⁻²)，在 f 处幅度为 1。
     """
-    f1, f2, f3, f4, (b1, b2, b3, b4) = VOWELS[key]
-    if f0 > 340.0:
-        k = min(0.5, (f0 - 340.0) / 800.0)
-        f1 = f1 + (520.0 - f1) * k
-        b1 = b1 + 40.0 * k
-    out = x
-    stages = ((f1, b1, 1.0), (f2, b2, 1.55), (f3, b3, 1.45), (f4, b4, 1.05))
-    for f, bw, gain in stages:
-        r = np.exp(-np.pi * bw / SR)
-        th = 2.0 * np.pi * f / SR
-        a1 = -2.0 * r * np.cos(th)
-        a2 = r * r
-        out = signal.lfilter([gain * (1.0 - a1 - a2)], [1.0, a1, a2], out)
+    r = np.exp(-np.pi * bw / SR)
+    th = 2.0 * np.pi * f / SR
+    a1 = -2.0 * r * np.cos(th)
+    a2 = r * r
+    amp = (1.0 - r) * np.sqrt(max(1.0 - 2.0 * r * np.cos(2.0 * th) + r * r, 1e-12)) \
+        / (2.0 * np.sin(th) + 1e-12)
+    return amp, a1, a2, r
+
+
+def _tune_f1(f1: float, b1: float, f0: float) -> tuple[float, float]:
+    """高音区共振峰调谐：F1 向基频靠拢，并相应加宽带宽。"""
+    if f0 <= F1_TUNE_START:
+        return f1, b1
+    k = min(F1_TUNE_MAX, (f0 - F1_TUNE_START) / F1_TUNE_DIV)
+    target = max(f1, F1_TUNE_RATIO * f0)
+    return f1 + (target - f1) * k, b1 + 60.0 * k
+
+
+def _formant(x: np.ndarray, key: str, f0: float = 0.0) -> np.ndarray:
+    """静态并联带通组：5 个共振峰按交替符号相加。"""
+    f1, f2, f3, f4, f5, bws = VOWELS[key]
+    f1, b1 = _tune_f1(f1, bws[0], f0)
+    fs = (f1, f2, f3, f4, f5)
+    out = np.zeros_like(x)
+    for f, bw, g, s in zip(fs, (b1, bws[1], bws[2], bws[3], bws[4]),
+                           FORMANT_GAINS, FORMANT_SIGNS):
+        amp, a1, a2, _r = _bp_coef(f, bw)
+        out += signal.lfilter([s * g * amp, 0.0, -s * g * amp], [1.0, a1, a2], x)
     return out
 
 
@@ -130,35 +166,32 @@ def _f0_curve(n: int, f0: float, vib_depth: float, vib_delay: float,
 
 def _formant_tv(x: np.ndarray, f_traj: list[np.ndarray],
                 bw_traj: list[np.ndarray], block: int = 60) -> np.ndarray:
-    """时变共振峰滤波：每 block 个采样（5 ms）更新一次系数，滤波器状态延续。
+    """时变并联带通组：每 block 个采样（5 ms）更新一次系数，滤波器状态延续。
 
     相比"分段滤波再拼接"，没有起点瞬态，也没有重叠区相位抵消。
     """
     n = len(x)
-    gains = (1.0, 1.55, 1.45, 1.05)
     out = np.zeros(n)
-    zi = [np.zeros(2) for _ in range(4)]
+    zi = [np.zeros(2) for _ in range(N_FORMANT)]
     for i in range(0, n, block):
         seg = x[i:i + block]
-        y = seg
-        for j in range(4):
-            f = float(f_traj[j][i])
-            bw = float(bw_traj[j][i])
-            r = np.exp(-np.pi * bw / SR)
-            th = 2.0 * np.pi * f / SR
-            a1 = -2.0 * r * np.cos(th)
-            a2 = r * r
-            b = gains[j] * (1.0 - a1 - a2)
-            y, zi[j] = signal.lfilter([b], [1.0, a1, a2], y, zi=zi[j])
-        out[i:i + block] = y
+        acc = np.zeros(len(seg))
+        for j in range(N_FORMANT):
+            amp, a1, a2, _r = _bp_coef(float(f_traj[j][i]), float(bw_traj[j][i]))
+            g = FORMANT_GAINS[j] * FORMANT_SIGNS[j] * amp
+            y, zi[j] = signal.lfilter([g, 0.0, -g], [1.0, a1, a2], seg, zi=zi[j])
+            acc += y
+        out[i:i + block] = acc
     return out
 
 
 def _glottal(n: int, f0_curve: np.ndarray, rng: np.random.Generator,
              breath: float) -> tuple[np.ndarray, np.ndarray]:
-    """声门源：脉冲串经两级单极点低通（约 −12 dB/oct），贴近真实声门谱。
+    """声门源：脉冲串经单极点低通（约 -6 dB/oct，贴近辐射声压谱），再叠加受
+    声门周期调制的气声噪声。
 
-    同时返回气声噪声（部分经声道、部分直达高频）。
+    同时返回气声噪声（气声强弱随声门开合起伏，听感上"长在元音里"而不是
+    "浮在元音上"）。
     """
     phase = np.cumsum(f0_curve) / SR
     jit = rng.normal(0.0, 1.0, n)
@@ -174,15 +207,19 @@ def _glottal(n: int, f0_curve: np.ndarray, rng: np.random.Generator,
         frac = phase[idx] - np.floor(phase[idx])
         np.add.at(impulses, idx, amp * (1.0 - frac))
         np.add.at(impulses, np.minimum(idx + 1, n - 1), amp * frac)
-    voiced = signal.lfilter([1.0], [1.0, -0.945], impulses)
-    voiced = signal.lfilter([1.0], [1.0, -0.945], voiced)
+    voiced = signal.lfilter([1.0], [1.0, -SRC_POLE_A], impulses)
+    if SRC_POLE_B > 0.0:
+        voiced = signal.lfilter([1.0], [1.0, -SRC_POLE_B], voiced)
     voiced = signal.sosfilt(_butter("highpass", 70.0), voiced)
-    voiced = signal.sosfilt(_butter("lowpass", 7500.0), voiced)
+    voiced = signal.sosfilt(_butter("lowpass", SRC_LOWPASS), voiced)
     voiced = voiced / (np.max(np.abs(voiced)) + 1e-9)
 
+    # 气声：开相末段最强，闭相最弱
+    gate = 0.55 + 0.45 * np.cos(2.0 * np.pi * (phase - 0.15))
     air_low = _noise(n, 1100.0, 7000.0, rng) * breath
     air_high = _noise(n, 4500.0, 13000.0, rng) * breath * 0.5
-    return voiced, air_low + air_high
+    air = (air_low + air_high) * gate
+    return voiced, air
 
 
 def _env(n: int, a_ms: float, r_ms: float, hold: float = 1.0) -> np.ndarray:
@@ -247,12 +284,10 @@ def synth_syllable(dur: float, midi: int, onset: str, final: str,
     v_dur = max(0.06, dur - o_dur + 0.18)
     n_v = int(v_dur * SR)
     n_o = int(o_dur * SR)
-    total = n_o + n_v
 
     f0_curve = _f0_curve(n_v, f0, vib_depth, 0.22, scoop, tail_dip)
     voiced, air = _glottal(n_v, f0_curve, rng, breath)
 
-    seg = np.zeros(n_v)
     bounds: list[tuple[int, int, str]] = []
     acc = 0.0
     for i, (unit, ratio) in enumerate(units):
@@ -260,35 +295,35 @@ def synth_syllable(dur: float, midi: int, onset: str, final: str,
         acc += ratio
         e = n_v if i == len(units) - 1 else int(acc * n_v)
         bounds.append((s, e, unit))
-    # 共振峰轨迹：单元内恒定，边界 ±30 ms 线性过渡
+
     def _key(u: str) -> str:
         return "n" if u in ("n", "m") else u
 
+    # 每个单元音的 5 个共振峰与带宽（含高音区 F1 调谐）
     unit_vals = []
     for _, _, u in bounds:
-        v = list(VOWELS[_key(u)])
-        bands = list(v[4])
-        if f0 > 340.0:
-            k = min(0.5, (f0 - 340.0) / 800.0)
-            v[0] = v[0] + (520.0 - v[0]) * k
-            bands[0] = bands[0] + 40.0 * k
-        unit_vals.append((v[0], v[1], v[2], v[3], tuple(bands)))
-    f_traj = [np.full(n_v, unit_vals[0][k]) for k in range(4)]
-    bw_traj = [np.full(n_v, unit_vals[0][4][k]) for k in range(4)]
+        v = VOWELS[_key(u)]
+        f1, b1 = _tune_f1(v[0], v[5][0], f0)
+        unit_vals.append((f1, v[1], v[2], v[3], v[4],
+                          (b1, v[5][1], v[5][2], v[5][3], v[5][4])))
+    f_traj = [np.full(n_v, unit_vals[0][k]) for k in range(N_FORMANT)]
+    bw_traj = [np.full(n_v, unit_vals[0][N_FORMANT][k]) for k in range(N_FORMANT)]
     w = max(24, int(0.060 * SR))
     for i in range(1, len(bounds)):
         b = bounds[i][0]
         a0, a1 = max(0, b - w), min(n_v, b + w)
         t = np.linspace(0.0, 1.0, max(1, a1 - a0))
         prev, cur = unit_vals[i - 1], unit_vals[i]
-        for k in range(4):
+        for k in range(N_FORMANT):
             f_traj[k][a0:a1] = prev[k] * (1.0 - t) + cur[k] * t
-            bw_traj[k][a0:a1] = prev[4][k] * (1.0 - t) + cur[4][k] * t
+            bw_traj[k][a0:a1] = (prev[N_FORMANT][k] * (1.0 - t)
+                                 + cur[N_FORMANT][k] * t)
     seg = _formant_tv(voiced, f_traj, bw_traj)
     # 共振峰轨迹变化时谐振器会出现极窄的瞬态尖峰，用软限幅压掉
     rms_seg = np.sqrt(np.mean(seg ** 2)) + 1e-9
     seg = np.tanh(seg / (2.2 * rms_seg)) * (2.2 * rms_seg)
     seg = seg / (np.sqrt(np.mean(seg ** 2)) + 1e-9) * 0.06
+
     main = units[-1][0]
     key_main = "n" if main in ("n", "m") else main
     air = 0.72 * _formant(air, key_main, f0) + 0.28 * air
@@ -299,7 +334,7 @@ def synth_syllable(dur: float, midi: int, onset: str, final: str,
         k = int(min(n_v, 0.14 * SR))
         env[-k:] *= np.linspace(1.0, 0.55, k)
 
-    vbody = (seg + air * 0.22) * env
+    vbody = (seg + air * AIR_MIX) * env
     rms = np.sqrt(np.mean(vbody ** 2)) + 1e-9
     vbody = vbody * (0.085 / rms) * vel
 
@@ -308,8 +343,7 @@ def synth_syllable(dur: float, midi: int, onset: str, final: str,
     if n_o > 0 and o_kind:
         osig = _onset_sig(o_kind, o_center, o_dur, rng, f0)
         n_oo = min(n_o, len(osig))
-        gain = 0.30 if o_kind in ("stop", "affric") else 0.22
-        body[:n_oo] += osig[:n_oo] * gain
+        body[:n_oo] += osig[:n_oo] * ONSET_GAINS.get(o_kind, 0.22)
 
     out = body
     n_in = min(len(out), int(0.004 * SR))

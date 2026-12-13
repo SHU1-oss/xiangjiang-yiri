@@ -87,7 +87,7 @@
       </figure>
       <div class="about-text">
         <p>《湘江一日》是一部 3 分 35 秒的原创歌曲。作品以 A 羽五声调式写就，用女声、竹笛、筝、弦乐群与民族打击乐勾勒湘江从晨雾到灯影的一天：江面水声、稻浪劳作、远山号角、归舟灯影，六个段落构成“静—舒—动—扬—落—散”的情绪曲线。歌词为原创，主歌两段、副歌一段、再现一段共 96 字，尾声转为无词吟唱。</p>
-        <p>人声由作者自研的共振峰合成器生成：脉冲声门源加五级谐振器模拟声道，按汉语韵母设定 F1—F5，配合气声比例、延迟颤音与字头滑音，得到清亮偏冷、气声较多的女声音色。它不是真人演唱采样，也不是任何 AI 歌声模型，不使用任何歌手的声音或声线。全部音色、混音、母带、可视化与展演视频由自研 Python 引擎确定性渲染，源代码、分轨、MIDI、MusicXML 与工程清单随包提交，可由同一随机种子完整复现。</p>
+        <p>人声由作者自研的共振峰合成器生成：脉冲声门源加五级带通并联模拟声道，按汉语韵母设定 F1—F5，配合气声比例、延迟颤音与字头滑音，得到清亮偏冷、气声较多的女声音色。它不是真人演唱采样，也不是任何 AI 歌声模型，不使用任何歌手的声音或声线。全部音色、混音、母带、可视化与展演视频由自研 Python 引擎确定性渲染，源代码、分轨、MIDI、MusicXML 与工程清单随包提交，可由同一随机种子完整复现。</p>
         <ul class="facts">
           <li><b>调式</b><span>A 羽五声（A–C–D–E–G）</span></li>
           <li><b>编制</b><span>女声 / 竹笛 / 筝 / 弦乐 / 低音 / 打击 / 环境声</span></li>
@@ -139,7 +139,7 @@
       <h2>声音设计</h2>
     </div>
     <div class="design-grid">
-      <article><h3>人声</h3><p>自研共振峰合成：脉冲声门源 + 五级谐振器，按韵母取 F1—F5；气声 28%—42%，4.9Hz 延迟颤音，字头滑音与长音下滑，无真人声线采样。</p></article>
+      <article><h3>人声</h3><p>自研共振峰合成：脉冲声门源 + 五级带通并联，按韵母取 F1—F5；气声 18%—28%，4.9Hz 延迟颤音，字头滑音与长音下滑，无真人声线采样。</p></article>
       <article><h3>竹笛</h3><p>10 次谐波加法合成，4.75Hz 延迟颤音，叠加 1.2–7.2kHz 气声与 2.2kHz 管体共振。</p></article>
       <article><h3>筝</h3><p>16 次谐波独立衰减，拨片噪声瞬态；泛音奏法只保留 1/2/3 次谐波。</p></article>
       <article><h3>弦乐</h3><p>三路 ±0.5% 失谐锯齿波，2.6kHz 低通，慢起音，负责“气层”。</p></article>
@@ -184,10 +184,10 @@
     </div>
     <figure class="film">
       <video controls preload="none" poster="assets/frame.jpg" playsinline>
-        <source src="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.1/xiangjiang-yiri-720p.mp4" type="video/mp4">
-        您的浏览器不支持内嵌播放，<a href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.1/xiangjiang-yiri-1080p.mp4">点此下载 1080p 视频</a>。
+        <source src="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-720p.mp4" type="video/mp4">
+        您的浏览器不支持内嵌播放，<a href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-1080p.mp4">点此下载 1080p 视频</a>。
       </video>
-      <figcaption>《湘江一日》展演视频 · 3′35″ · 六个段落的画面随配器与响度变化，并显示歌词（<a href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.1/xiangjiang-yiri-1080p.mp4">下载 1080p 原片</a>）</figcaption>
+      <figcaption>《湘江一日》展演视频 · 3′35″ · 六个段落的画面随配器与响度变化，并显示歌词（<a href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-1080p.mp4">下载 1080p 原片</a>）</figcaption>
     </figure>
   </section>
 
@@ -198,8 +198,8 @@
       <p>完整作品包含 WAV、分轨、MIDI、MusicXML、说明书与视频。</p>
     </div>
     <div class="download-grid">
-      <a class="dl" href="audio/xiangjiang-yiri-320.mp3" download><b>母带 MP3</b><span>320kbps · 8.4MB</span></a>
-      <a class="dl" href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.1/xiangjiang-yiri-1080p.mp4" target="_blank" rel="noopener"><b>展演视频</b><span>1080p · 3′35″</span></a>
+      <a class="dl" href="audio/xiangjiang-yiri-320.mp3" download><b>母带 MP3</b><span>320kbps · 8.3MB</span></a>
+      <a class="dl" href="https://github.com/SHU1-oss/xiangjiang-yiri/releases/download/v1.2/xiangjiang-yiri-1080p.mp4" target="_blank" rel="noopener"><b>展演视频</b><span>1080p · 3′35″</span></a>
       <a class="dl" href="docs/design.pdf" target="_blank" rel="noopener"><b>设计说明书</b><span>PDF · 14 页</span></a>
       <a class="dl" href="docs/ai-tools.pdf" target="_blank" rel="noopener"><b>AI 工具使用说明</b><span>PDF · 4 页</span></a>
       <a class="dl" href="docs/license.pdf" target="_blank" rel="noopener"><b>素材与授权说明</b><span>PDF · 3 页</span></a>

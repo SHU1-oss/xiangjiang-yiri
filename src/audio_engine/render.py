@@ -69,17 +69,18 @@ def sha256(path: str) -> str:
 
 
 def _vocal_chain(x: np.ndarray) -> np.ndarray:
-    """人声处理链：高通 → 齿音控制 → 存在感提升 → 轻压缩。"""
+    """人声处理链：高通 → 齿音控制 → 存在感微调 → 轻压缩。"""
     from scipy import signal as sg
 
     x = sg.sosfilt(synth._sos("highpass", 110), x, axis=0)
-    # 去齿音（5.2—9 kHz 轻压）与低频气声
-    x = x - 0.25 * sg.sosfilt(synth._sos("band", [5200, 9000]), x, axis=0)
+    # 去齿音（5.2—9 kHz 轻压）与低频气声。
+    # 声道模型换成并联带通后，人声高频本身就足，齿音与气声都要收一点。
+    x = x - 0.26 * sg.sosfilt(synth._sos("band", [5200, 9000]), x, axis=0)
     x = x - 0.30 * sg.sosfilt(synth._sos("lowpass", 95), x, axis=0)
-    # 存在感：2.1—3.9 kHz 抬一点，让字头更清楚
-    x = x + 0.20 * sg.sosfilt(synth._sos("band", [2100, 3900]), x, axis=0)
+    # 存在感：2.1—3.9 kHz 只做轻微补偿
+    x = x + 0.16 * sg.sosfilt(synth._sos("band", [2100, 3900]), x, axis=0)
     # 极高频略收，避免气声过"沙"
-    x = x - 0.15 * sg.sosfilt(synth._sos("highpass", 10500), x, axis=0)
+    x = x - 0.22 * sg.sosfilt(synth._sos("highpass", 10500), x, axis=0)
 
     # 轻压缩（2.5:1，阈值 -20 dB，起音 10 ms、释放 150 ms）
     mono = np.abs(x).max(axis=1)
