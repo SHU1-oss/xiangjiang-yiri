@@ -24,7 +24,8 @@
 | 内容 | 地址 |
 | --- | --- |
 | 在线试听（320 kbps 母带） | [`audio/xiangjiang-yiri-320.mp3`](audio/xiangjiang-yiri-320.mp3) |
-| 展演视频（1080p / 25fps / H.264） | [`media/xiangjiang-yiri-1080p.mp4`](media/xiangjiang-yiri-1080p.mp4) |
+| 展演视频（在线 720p 轻量版） | [`media/xiangjiang-yiri-720p.mp4`](media/xiangjiang-yiri-720p.mp4) |
+| 展演视频（1080p 原片 / 25fps / H.264） | [`media/xiangjiang-yiri-1080p.mp4`](media/xiangjiang-yiri-1080p.mp4) |
 | 设计说明书（12 页） | [`docs/design.pdf`](docs/design.pdf) |
 | AI 工具使用说明（3 页） | [`docs/ai-tools.pdf`](docs/ai-tools.pdf) |
 | 素材资源与授权说明（3 页） | [`docs/license.pdf`](docs/license.pdf) |
